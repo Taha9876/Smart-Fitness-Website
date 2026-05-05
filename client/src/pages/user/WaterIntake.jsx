@@ -76,6 +76,7 @@ export default function WaterIntake() {
     } else {
       await supabase.from('water_intake').insert({ user_id: user.id, glasses: newCount, date: today });
     }
+    fetchWeekly();
   };
 
   const toggleGlass = (i) => {

@@ -52,10 +52,12 @@ export default function WeightTracker() {
     setNewWeight('');
     setNewDate(new Date().toISOString().split('T')[0]);
     setShowModal(false);
+    fetchLogs();
   };
 
   const handleDelete = async (id) => {
     await supabase.from('weight_logs').delete().eq('id', id);
+    fetchLogs();
   };
 
   const current = logs.length > 0 ? logs[logs.length - 1].weight : 0;

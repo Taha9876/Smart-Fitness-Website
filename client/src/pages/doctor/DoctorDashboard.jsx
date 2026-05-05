@@ -34,18 +34,31 @@ export default function DoctorDashboard() {
       .order('appointment_date', { ascending: true });
     setAppointments(appts || []);
 
-    // Fetch unique patients who have messaged this doctor
+    // Fetch unique patients from messages AND appointments
+    const seen = new Set();
+    const uniquePatients = [];
+
+    // From messages
     const { data: msgs } = await supabase
       .from('messages')
       .select('sender_id, sender:profiles!messages_sender_id_fkey(id, name, email, age)')
       .eq('receiver_id', user.id)
       .order('created_at', { ascending: false });
+    (msgs || []).forEach(m => {
+      if (m.sender && !seen.has(m.sender_id)) {
+        seen.add(m.sender_id);
+        uniquePatients.push(m.sender);
+      }
+    });
 
-    // Unique patients
-    const seen = new Set();
-    const uniquePatients = (msgs || [])
-      .filter(m => { if (seen.has(m.sender_id)) return false; seen.add(m.sender_id); return true; })
-      .map(m => m.sender);
+    // From appointments (patients who booked but may not have messaged)
+    (appts || []).forEach(a => {
+      if (a.user && !seen.has(a.user_id)) {
+        seen.add(a.user_id);
+        uniquePatients.push({ ...a.user, age: null });
+      }
+    });
+
     setPatients(uniquePatients);
 
     // Count unread (simple: messages received today)

@@ -1,11 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
+import { useToast } from '../../components/ToastNotification';
+import { apiPost } from '../../lib/api';
 import Header from '../../components/Header';
 import { Send, MessageCircle, Users } from 'lucide-react';
 
 export default function DoctorChat() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  const toast = useToast();
   const [patients, setPatients] = useState([]);
   const [selectedPatient, setSelectedPatient] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -80,12 +83,24 @@ export default function DoctorChat() {
 
   const handleSend = async () => {
     if (!newMessage.trim() || !selectedPatient) return;
+    const msgText = newMessage.trim();
     await supabase.from('messages').insert({
       sender_id: user.id,
       receiver_id: selectedPatient.id,
-      text: newMessage.trim(),
+      text: msgText,
     });
     setNewMessage('');
+    fetchMessages();
+
+    // Send email notification to patient (fire-and-forget)
+    if (selectedPatient.email) {
+      apiPost('/consultations/new-message-notify', {
+        recipientEmail: selectedPatient.email,
+        recipientName: selectedPatient.name,
+        senderName: profile?.name || 'Your Doctor',
+        messagePreview: msgText,
+      }).catch(() => {});
+    }
   };
 
   const getInitials = (n) => (n || 'P').split(' ').map(w => w[0]).join('').toUpperCase();
@@ -94,9 +109,9 @@ export default function DoctorChat() {
     <>
       <Header title="Patient Chat" subtitle="Communicate with your patients" />
       <div className="page-content">
-        <div style={{ display: 'flex', gap: 20, height: 'calc(100vh - 160px)' }}>
+        <div className="doctor-chat-layout">
           {/* Patient list */}
-          <div className="content-card" style={{ width: 280, minWidth: 280, marginBottom: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <div className="content-card doctor-chat-sidebar">
             <div className="content-card-header" style={{ marginBottom: 12 }}>
               <h3>Patients</h3>
             </div>
@@ -124,7 +139,7 @@ export default function DoctorChat() {
           </div>
 
           {/* Chat area */}
-          <div className="content-card" style={{ flex: 1, marginBottom: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <div className="content-card doctor-chat-main">
             {selectedPatient ? (
               <>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, paddingBottom: 16, borderBottom: '1px solid var(--border-color)', marginBottom: 16 }}>

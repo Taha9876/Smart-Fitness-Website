@@ -53,10 +53,12 @@ export default function ExerciseTracker() {
     });
     setForm({ name: '', type: 'cardio', duration: '', calories: '' });
     setShowModal(false);
+    fetchExercises();
   };
 
   const handleDelete = async (id) => {
     await supabase.from('exercises').delete().eq('id', id);
+    fetchExercises();
   };
 
   const todayExercises = exercises.filter(e => e.date === today);

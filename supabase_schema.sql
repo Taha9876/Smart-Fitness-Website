@@ -90,7 +90,10 @@ CREATE TABLE IF NOT EXISTS recommendations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID REFERENCES profiles(id) ON DELETE CASCADE NOT NULL,
   doctor_id UUID REFERENCES profiles(id) ON DELETE CASCADE NOT NULL,
-  recommendation TEXT NOT NULL,
+  title TEXT,
+  description TEXT,
+  type TEXT DEFAULT 'diet' CHECK (type IN ('diet', 'exercise', 'lifestyle')),
+  recommendation TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 

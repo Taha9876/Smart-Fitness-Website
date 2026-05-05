@@ -1,17 +1,27 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { supabase } from '../../lib/supabase';
+import { useToast } from '../../components/ToastNotification';
+import { apiPost, apiPut, apiDelete } from '../../lib/api';
 import Header from '../../components/Header';
 import StatCard from '../../components/StatCard';
-import { Users, UserCheck, Shield, Activity, TrendingUp, Trash2, UserPlus, X, Stethoscope, MessageCircle, Calendar } from 'lucide-react';
+import { useConfirm } from '../../components/ConfirmDialog';
+import { Users, UserCheck, Shield, Activity, TrendingUp, Trash2, UserPlus, X, Stethoscope, MessageCircle, Calendar, Pencil } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
 
 export default function AdminDashboard() {
   const { user } = useAuth();
+  const toast = useToast();
+  const confirm = useConfirm();
   const [allUsers, setAllUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('all');
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editUser, setEditUser] = useState(null);
+  const [editForm, setEditForm] = useState({ name: '', role: '', specialty: '', email: '' });
+  const [editError, setEditError] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
   const [createForm, setCreateForm] = useState({ email: '', password: '', name: '', role: 'user', specialty: '' });
   const [createError, setCreateError] = useState('');
   const [creating, setCreating] = useState(false);
@@ -54,10 +64,39 @@ export default function AdminDashboard() {
     setLoading(false);
   };
 
-  const handleDeleteUser = async (id) => {
-    if (!confirm('Are you sure you want to delete this user? This will delete all their data.')) return;
-    await supabase.from('profiles').delete().eq('id', id);
-    fetchAllData();
+  const handleDeleteUser = async (id, name) => {
+    const yes = await confirm(`Delete "${name || 'this user'}" and all their data? This cannot be undone.`, 'Delete User');
+    if (!yes) return;
+    try {
+      const result = await apiDelete(`/admin/users/${id}`);
+      if (result.error) throw new Error(result.error);
+      toast?.addToast({ type: 'success', title: 'User Deleted', message: `${name || 'User'} has been removed` });
+      fetchAllData();
+    } catch (err) {
+      toast?.addToast({ type: 'error', title: 'Delete Failed', message: err.message });
+    }
+  };
+
+  const openEditModal = (u) => {
+    setEditUser(u);
+    setEditForm({ name: u.name || '', role: u.role || 'user', specialty: u.specialty || '', email: u.email || '' });
+    setEditError('');
+    setShowEditModal(true);
+  };
+
+  const handleEditUser = async (e) => {
+    e.preventDefault();
+    setEditError('');
+    setSavingEdit(true);
+    try {
+      const result = await apiPut(`/admin/users/${editUser.id}`, editForm);
+      if (result.error) throw new Error(result.error);
+      setShowEditModal(false);
+      setEditUser(null);
+      toast?.addToast({ type: 'success', title: 'User Updated', message: `${editForm.name} has been updated` });
+      fetchAllData();
+    } catch (err) { setEditError(err.message); }
+    finally { setSavingEdit(false); }
   };
 
   const handleCreateUser = async (e) => {
@@ -66,30 +105,12 @@ export default function AdminDashboard() {
     setCreating(true);
 
     try {
-      // Sign up user via Supabase auth
-      const { data, error } = await supabase.auth.signUp({
-        email: createForm.email,
-        password: createForm.password,
-        options: {
-          data: {
-            name: createForm.name,
-            role: createForm.role,
-          }
-        }
-      });
-
-      if (error) throw error;
-
-      // Update specialty if doctor
-      if (data.user && createForm.role === 'doctor' && createForm.specialty) {
-        await new Promise(resolve => setTimeout(resolve, 1500));
-        await supabase.from('profiles').update({ specialty: createForm.specialty }).eq('id', data.user.id);
-      }
+      const result = await apiPost('/admin/create-user', createForm);
+      if (result.error) throw new Error(result.error);
 
       setShowCreateModal(false);
       setCreateForm({ email: '', password: '', name: '', role: 'user', specialty: '' });
-      
-      // Re-fetch after a short delay for the trigger to complete
+      toast?.addToast({ type: 'success', title: 'User Created', message: `${createForm.name} has been created as ${createForm.role}` });
       setTimeout(() => fetchAllData(), 2000);
     } catch (err) {
       setCreateError(err.message || 'Failed to create user');
@@ -264,12 +285,17 @@ export default function AdminDashboard() {
                     </td>
                     <td>{new Date(u.created_at).toLocaleDateString()}</td>
                     <td>
-                      {u.id !== user?.id && (
-                        <button className="btn btn-danger btn-sm" style={{ padding: '6px 8px' }}
-                          onClick={() => handleDeleteUser(u.id)}>
-                          <Trash2 size={14} />
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <button className="btn btn-secondary btn-sm" style={{ padding: '6px 8px' }} onClick={() => openEditModal(u)} title="Edit">
+                          <Pencil size={14} />
                         </button>
-                      )}
+                        {u.id !== user?.id && (
+                          <button className="btn btn-danger btn-sm" style={{ padding: '6px 8px' }}
+                            onClick={() => handleDeleteUser(u.id, u.name)} title="Delete">
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -282,6 +308,49 @@ export default function AdminDashboard() {
             </div>
           )}
         </div>
+
+        {/* Edit User Modal */}
+        {showEditModal && editUser && (
+          <div className="modal-overlay" onClick={() => setShowEditModal(false)}>
+            <div className="modal-content" onClick={e => e.stopPropagation()}>
+              <div className="modal-header">
+                <h2>Edit User</h2>
+                <button className="modal-close" onClick={() => setShowEditModal(false)}><X size={18} /></button>
+              </div>
+              {editError && <div className="auth-error" style={{ margin: '0 0 12px' }}>{editError}</div>}
+              <form className="modal-form" onSubmit={handleEditUser}>
+                <div className="form-group">
+                  <label>Full Name</label>
+                  <input type="text" className="form-input" value={editForm.name} onChange={e => setEditForm({...editForm, name: e.target.value})} required />
+                </div>
+                <div className="form-group">
+                  <label>Email</label>
+                  <input type="email" className="form-input" value={editForm.email} disabled style={{ opacity: 0.5 }} />
+                </div>
+                <div className="form-group">
+                  <label>Role</label>
+                  <select className="form-select" value={editForm.role} onChange={e => setEditForm({...editForm, role: e.target.value})}>
+                    <option value="user">User</option>
+                    <option value="doctor">Doctor</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
+                {editForm.role === 'doctor' && (
+                  <div className="form-group">
+                    <label>Specialty</label>
+                    <input type="text" className="form-input" value={editForm.specialty} onChange={e => setEditForm({...editForm, specialty: e.target.value})} />
+                  </div>
+                )}
+                <div className="modal-actions">
+                  <button type="button" className="btn btn-secondary" onClick={() => setShowEditModal(false)} style={{ flex: 1 }}>Cancel</button>
+                  <button type="submit" className="btn btn-primary" style={{ flex: 1 }} disabled={savingEdit}>
+                    {savingEdit ? 'Saving...' : 'Save Changes'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
 
         {/* Create user modal */}
         {showCreateModal && (

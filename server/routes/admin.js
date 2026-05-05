@@ -1,46 +1,96 @@
 const express = require('express');
 const router = express.Router();
+const { createClient } = require('@supabase/supabase-js');
 
-// GET /api/admin/stats
-router.get('/stats', (req, res) => {
-  res.json({
-    totalUsers: 580,
-    activeUsers: 423,
-    totalDoctors: 12,
-    consultationsToday: 18,
-    userGrowth: '+38%',
-  });
+// Admin Supabase client uses service_role key for full admin operations
+const supabaseAdmin = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY
+);
+
+// POST /api/admin/create-user - Create user via admin API (no session switch)
+router.post('/create-user', async (req, res) => {
+  try {
+    const { email, password, name, role, specialty } = req.body;
+    if (!email || !password || !name) {
+      return res.status(400).json({ error: 'Email, password, and name are required' });
+    }
+
+    // Create user via admin API - does NOT affect the current admin session
+    const { data, error } = await supabaseAdmin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { name, role: role || 'user' },
+    });
+
+    if (error) throw error;
+
+    // Update specialty for doctors
+    if (data.user && role === 'doctor' && specialty) {
+      // Wait for trigger to create profile
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      await supabaseAdmin.from('profiles').update({ specialty }).eq('id', data.user.id);
+    }
+
+    res.json({ message: 'User created successfully', user: data.user });
+  } catch (err) {
+    console.error('Create user error:', err);
+    res.status(500).json({ error: err.message || 'Failed to create user' });
+  }
 });
 
-// GET /api/admin/users
-router.get('/users', (req, res) => {
-  res.json([
-    { id: 1, name: 'John Doe', email: 'john@email.com', role: 'user', status: 'Active', joined: '2025-01-15' },
-    { id: 2, name: 'Dr. Sarah Khan', email: 'sarah@email.com', role: 'doctor', status: 'Active', joined: '2025-01-10' },
-    { id: 3, name: 'Ayesha Malik', email: 'ayesha@email.com', role: 'user', status: 'Active', joined: '2025-02-05' },
-  ]);
+// PUT /api/admin/users/:id - Update user profile
+router.put('/users/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, role, specialty, email } = req.body;
+
+    const updates = {};
+    if (name !== undefined) updates.name = name;
+    if (role !== undefined) updates.role = role;
+    if (specialty !== undefined) updates.specialty = specialty;
+    if (email !== undefined) updates.email = email;
+    updates.updated_at = new Date().toISOString();
+
+    const { data, error } = await supabaseAdmin
+      .from('profiles')
+      .update(updates)
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    // Also update auth user metadata if name or role changed
+    if (name || role) {
+      const metaUpdate = {};
+      if (name) metaUpdate.name = name;
+      if (role) metaUpdate.role = role;
+      await supabaseAdmin.auth.admin.updateUserById(id, { user_metadata: metaUpdate });
+    }
+
+    res.json({ message: 'User updated', data });
+  } catch (err) {
+    console.error('Update user error:', err);
+    res.status(500).json({ error: err.message || 'Failed to update user' });
+  }
 });
 
-// PUT /api/admin/users/:id
-router.put('/users/:id', (req, res) => {
-  res.json({ message: `User ${req.params.id} updated`, data: req.body });
-});
+// DELETE /api/admin/users/:id - Delete user from auth and profiles
+router.delete('/users/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
 
-// DELETE /api/admin/users/:id
-router.delete('/users/:id', (req, res) => {
-  res.json({ message: `User ${req.params.id} deleted` });
-});
+    // Delete from auth (cascade will handle profiles due to FK)
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(id);
+    if (error) throw error;
 
-// GET /api/admin/reports
-router.get('/reports', (req, res) => {
-  res.json({
-    userActivity: { averageWorkoutsPerWeek: 3.5, averageWaterIntake: 6.2 },
-    consultationStats: { total: 156, completed: 140, pending: 16 },
-    topDoctors: [
-      { name: 'Dr. Sarah Khan', consultations: 45, rating: 4.9 },
-      { name: 'Dr. Ahmed Raza', consultations: 38, rating: 4.7 },
-    ],
-  });
+    res.json({ message: 'User deleted successfully' });
+  } catch (err) {
+    console.error('Delete user error:', err);
+    res.status(500).json({ error: err.message || 'Failed to delete user' });
+  }
 });
 
 module.exports = router;

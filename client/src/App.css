@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+/* Font loaded via HTML <link> tag for non-blocking render */
 
 :root {
   /* Core Colors */
@@ -76,7 +76,7 @@
 html, body, #root {
   height: 100%;
   width: 100%;
-  overflow: hidden;
+  overscroll-behavior: none; /* Prevent pull-to-refresh in Capacitor WebView */
 }
 
 body {
@@ -86,6 +86,8 @@ body {
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+  overflow-y: auto; /* Allow body to scroll when keyboard pushes content */
 }
 
 /* ============ SCROLLBAR ============ */
@@ -106,25 +108,29 @@ body {
 /* ============ AUTH PAGES ============ */
 .auth-page {
   min-height: 100vh;
+  min-height: 100dvh; /* Dynamic viewport height — shrinks with keyboard */
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--gradient-hero);
   position: relative;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 40px 20px;
 }
 
 .auth-page::before {
   content: '';
-  position: absolute;
-  top: -50%;
-  left: -50%;
-  width: 200%;
-  height: 200%;
+  position: fixed; /* Fixed instead of absolute so it doesn't create a scrollable dark area */
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
   background: radial-gradient(circle at 30% 40%, rgba(99, 102, 241, 0.08) 0%, transparent 50%),
               radial-gradient(circle at 70% 60%, rgba(6, 182, 212, 0.06) 0%, transparent 50%),
               radial-gradient(circle at 50% 80%, rgba(168, 85, 247, 0.05) 0%, transparent 40%);
   animation: floatBg 20s infinite alternate ease-in-out;
+  pointer-events: none;
 }
 
 @keyframes floatBg {
@@ -138,6 +144,7 @@ body {
   width: 100%;
   max-width: 440px;
   padding: 20px;
+  overflow: hidden;
 }
 
 .auth-card {
@@ -146,9 +153,12 @@ body {
   -webkit-backdrop-filter: blur(24px);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-xl);
-  padding: 40px;
+  padding: 36px 32px;
   box-shadow: var(--shadow-lg), var(--shadow-glow);
   animation: cardSlideUp 0.6s ease-out;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 @keyframes cardSlideUp {
@@ -193,12 +203,35 @@ body {
   display: flex;
   flex-direction: column;
   gap: 18px;
+  width: 100%;
+  max-width: 100%;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  width: 100%;
+}
+
+.auth-form .form-row {
+  grid-template-columns: 1fr 1fr;
+}
+
+@media (max-width: 500px) {
+  .form-row,
+  .auth-form .form-row {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
 }
 
 .form-group {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .form-group label {
@@ -219,6 +252,9 @@ body {
   font-family: inherit;
   transition: all var(--transition-fast);
   outline: none;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .form-input:focus {
@@ -229,12 +265,6 @@ body {
 
 .form-input::placeholder {
   color: var(--text-muted);
-}
-
-.form-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
 }
 
 .form-select {
@@ -248,6 +278,9 @@ body {
   transition: all var(--transition-fast);
   outline: none;
   cursor: pointer;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .form-select:focus {
@@ -551,6 +584,7 @@ body {
   flex-direction: column;
   overflow: hidden;
   min-width: 0;
+  background: var(--bg-primary);
 }
 
 .main-header {
@@ -624,6 +658,7 @@ body {
   padding: 28px 32px;
   overflow-y: auto;
   overflow-x: hidden;
+  background: var(--bg-primary);
 }
 
 /* ============ STAT CARDS ============ */
@@ -1175,7 +1210,7 @@ body {
   display: flex;
   flex-direction: column;
   height: 400px;
-  background: var(--bg-glass);
+  background: var(--bg-secondary);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   overflow: hidden;
@@ -1230,6 +1265,8 @@ body {
   border-top: 1px solid var(--border-color);
   display: flex;
   gap: 12px;
+  background: var(--bg-secondary);
+  flex-shrink: 0;
 }
 
 .chat-input-area input {
@@ -1446,6 +1483,22 @@ body {
   animation: cardSlideUp 0.5s ease-out;
 }
 
+.loader {
+  width: 48px;
+  height: 48px;
+  border: 5px solid var(--bg-glass);
+  border-bottom-color: var(--accent-primary);
+  border-radius: 50%;
+  display: inline-block;
+  box-sizing: border-box;
+  animation: rotation 1s linear infinite;
+}
+
+@keyframes rotation {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
 .stagger-1 { animation-delay: 0.05s; }
 .stagger-2 { animation-delay: 0.1s; }
 .stagger-3 { animation-delay: 0.15s; }
@@ -1525,6 +1578,165 @@ body {
   background: var(--gradient-primary);
   color: white;
   box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3);
+}
+
+/* ============ DOCTOR CHAT LAYOUT ============ */
+.doctor-chat-layout {
+  display: flex;
+  gap: 20px;
+  height: calc(100vh - 160px);
+}
+
+.doctor-chat-sidebar {
+  width: 280px;
+  min-width: 280px;
+  margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.doctor-chat-main {
+  flex: 1;
+  margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ============ APPOINTMENT FILTERS ============ */
+.appointment-filters {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+
+.appointment-filters::-webkit-scrollbar {
+  display: none;
+}
+
+.filter-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  background: var(--bg-glass);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.filter-tab:hover {
+  background: var(--bg-glass-hover);
+  color: var(--text-primary);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.filter-tab.active {
+  background: var(--gradient-primary);
+  color: white;
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+}
+
+.filter-count {
+  background: rgba(255, 255, 255, 0.15);
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
+  font-weight: 700;
+  min-width: 22px;
+  text-align: center;
+}
+
+.filter-tab.active .filter-count {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* ============ APPOINTMENT CARDS ============ */
+.appointment-card {
+  padding: 16px;
+  background: var(--bg-glass);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  transition: all var(--transition-fast);
+}
+
+.appointment-card:hover {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.appointment-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.appointment-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.appointment-info span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.appointment-date {
+  color: var(--accent-primary-light);
+  font-weight: 600;
+}
+
+.appointment-time {
+  color: var(--text-secondary);
+}
+
+.appointment-type {
+  padding: 2px 10px;
+  background: rgba(99, 102, 241, 0.08);
+  border-radius: var(--radius-full);
+  color: var(--accent-primary-light);
+  font-weight: 600;
+}
+
+.appointment-notes {
+  margin-top: 6px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--border-color);
+}
+
+.appointment-actions-area {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.appointment-actions {
+  display: flex;
+  gap: 8px;
 }
 
 /* ============ RESPONSIVE ============ */
@@ -1769,6 +1981,8 @@ body {
   /* Chat */
   .chat-container {
     height: calc(100vh - 240px);
+    max-height: calc(100dvh - 240px);
+    min-height: 200px;
   }
 
   .chat-message {
@@ -1780,11 +1994,12 @@ body {
   .chat-input-area {
     padding: 12px;
     gap: 8px;
+    padding-bottom: max(12px, var(--sab));
   }
 
   .chat-input-area input {
     padding: 10px 14px;
-    font-size: 0.85rem;
+    font-size: 16px; /* Prevent iOS zoom */
   }
 
   .chat-input-area button {
@@ -1866,6 +2081,66 @@ body {
     width: 130px !important;
     height: 130px !important;
   }
+
+  /* Appointment filters */
+  .appointment-filters {
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .filter-tab {
+    padding: 8px 14px;
+    font-size: 0.78rem;
+  }
+
+  .filter-count {
+    padding: 1px 6px;
+    font-size: 0.7rem;
+  }
+
+  /* Appointment cards */
+  .appointment-main {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .appointment-actions-area {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-color);
+    margin-top: 4px;
+  }
+
+  .appointment-actions {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .appointment-actions .btn {
+    font-size: 0.78rem;
+    padding: 7px 12px;
+  }
+
+  /* Doctor chat - mobile stack */
+  .doctor-chat-layout {
+    flex-direction: column;
+    height: auto;
+    min-height: calc(100vh - 200px);
+  }
+
+  .doctor-chat-sidebar {
+    width: 100%;
+    min-width: 100%;
+    max-height: 180px;
+  }
+
+  .doctor-chat-main {
+    min-height: 350px;
+    flex: 1;
+  }
 }
 
 /* --- Very Small Mobile (max-width: 380px) --- */
@@ -1896,6 +2171,168 @@ body {
   .header-left h1 {
     font-size: 0.9rem;
     max-width: 180px;
+  }
+}
+
+/* ============ CAPACITOR / NATIVE APP ============ */
+/* Safe area insets for devices with notches / rounded corners */
+html {
+  --sat: env(safe-area-inset-top, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+}
+
+/* Apply safe-area padding to the app layout instead of body */
+.app-layout {
+  padding-top: var(--sat);
+  padding-bottom: var(--sab);
+  padding-left: var(--sal);
+  padding-right: var(--sar);
+}
+
+/* Auth pages also need safe-area handling */
+.auth-page {
+  padding-top: max(40px, var(--sat));
+  padding-bottom: max(20px, var(--sab));
+}
+
+/* Prevent text selection & callouts in native app */
+.app-layout {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Allow text selection in inputs and text areas */
+.app-layout input,
+.app-layout textarea,
+.app-layout [contenteditable="true"] {
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+
+/* Touch-friendly minimum tap targets */
+@media (pointer: coarse) {
+  .nav-item {
+    min-height: 48px;
+  }
+
+  .btn {
+    min-height: 44px;
+  }
+
+  .header-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .form-input,
+  .form-select {
+    min-height: 48px;
+    font-size: 16px; /* Prevents iOS zoom on focus */
+  }
+
+  /* Offset sidebar toggle for safe area (status bar / notch) */
+  .sidebar-toggle {
+    top: calc(16px + var(--sat));
+  }
+
+  .main-header {
+    padding-top: 0;
+  }
+}
+
+/* ====== TOAST NOTIFICATIONS ====== */
+.toast-container {
+  position: fixed;
+  top: calc(20px + env(safe-area-inset-top, 0px));
+  right: 20px;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 400px;
+  pointer-events: none;
+}
+
+.toast-item {
+  pointer-events: all;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--accent-primary);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  animation: toastSlideIn 0.35s cubic-bezier(0.21, 1.02, 0.73, 1) forwards;
+  backdrop-filter: blur(12px);
+}
+
+@keyframes toastSlideIn {
+  from { transform: translateX(120%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+.toast-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.toast-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.toast-title {
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.toast-message {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.toast-close {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  flex-shrink: 0;
+  transition: all 0.2s;
+}
+
+.toast-close:hover {
+  background: rgba(255,255,255,0.08);
+  color: var(--text-primary);
+}
+
+@media (max-width: 480px) {
+  .toast-container {
+    top: 10px;
+    right: 10px;
+    left: 10px;
+    max-width: none;
   }
 }
 
